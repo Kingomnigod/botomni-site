@@ -1,0 +1,10 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { clean, parse, detectDelimiter } = require('./app');
+test('detects TSV and preserves quoted commas and escaped quotes', () => { const result = clean('name\tcomment\nAda\t"Hello, ""friend"""\n', { trim: true }); assert.equal(result.delimiter, '\t'); assert.deepEqual(parse(result.csv, '\t')[1], ['Ada', 'Hello, "friend"']); });
+test('trims, removes exact duplicates and blank rows without dropping unique data', () => { const r = clean('name,email\n Ada ,a@example.org\nAda,a@example.org\n,\nLin,l@example.org', { trim: true, dedupe: true, dropempty: true }); assert.equal(r.inputRows, 4); assert.equal(r.outputRows, 2); assert.equal(r.duplicates, 1); assert.equal(r.emptyRemoved, 1); assert.deepEqual(parse(r.csv, ',').slice(1, 3), [['Ada', 'a@example.org'], ['Lin', 'l@example.org']]); });
+test('rejects malformed row instead of changing columns silently', () => assert.throws(() => clean('a,b\n1,2,3'), /Row 2 has 3 cells/));
+test('rejects unclosed quoted field', () => assert.throws(() => clean('a,b\n1,"broken'), /unclosed quote/));
+test('preserves multiline quoted cells', () => { const r = clean('a,b\n1,"one\ntwo"'); assert.deepEqual(parse(r.csv, ',')[1], ['1', 'one\ntwo']); });
+test('reports empty input', () => assert.throws(() => clean(''), /Paste some/));
+test('detects semicolons', () => assert.equal(detectDelimiter('name;email;status'), ';'));
